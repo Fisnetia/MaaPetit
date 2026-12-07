@@ -78,6 +78,34 @@ class TestConfigAndWindowConsistency(unittest.TestCase):
                         f"{opt_name} ({node_name}) default {default_val!r} != {expected_default!r}",
                     )
 
+    def test_game_keys_skip_unconfigured_pipeline_lookups(self) -> None:
+        called: list[str] = []
+
+        class _FakeContext:
+            def get_node_data(self, name: str):
+                called.append(name)
+                if name == "MaaPetit_Key_Skip":
+                    return {"action": {"param": {"custom_action_param": {"key": "space"}}}}
+                return None
+
+        keys = game_keys.GameKeys(context=_FakeContext())
+        self.assertEqual(keys.get("forward"), game_keys.Binding("key", ord("W")))
+        self.assertEqual(keys.get("food"), game_keys.Binding("key", ord("Z")))
+        self.assertEqual(called, [])
+
+        self.assertEqual(keys.get("skip"), game_keys.Binding("key", 32))
+        self.assertEqual(called, ["MaaPetit_Key_Skip"])
+
+        pipeline_nodes = game_keys._pipeline_key_nodes()
+        self.assertIsNotNone(pipeline_nodes)
+        raw = json.loads((ROOT / "options" / "GameKeys.json").read_text(encoding="utf-8"))
+        for opt_name, opt_def in raw.get("option", {}).items():
+            if not opt_name.startswith("GameKey_"):
+                continue
+            for case in opt_def.get("cases", []):
+                for node_name in case.get("pipeline_override", {}):
+                    self.assertIn(node_name, pipeline_nodes)
+
     def test_window_title_regex_consistent_across_repo(self) -> None:
         interface = json.loads((ROOT / "interface.json").read_text(encoding="utf-8"))
         iface_re = re.compile(interface["controller"][0]["win32"]["window_regex"])

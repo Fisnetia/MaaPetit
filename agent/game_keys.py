@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
+import json
+from pathlib import Path
 import re
 
 from client_config import node_action_params
@@ -64,6 +67,21 @@ NODE_ALIASES: dict[str, str] = {
 
 MOVEMENT = {"forward", "left", "backward", "right"}
 MACRO_KEYS = MOVEMENT | {"jump", "sprint", "primary_action"}
+_GAME_KEYS_PIPELINE = (
+    Path(__file__).resolve().parents[1] / "resource" / "pipeline" / "game_keys.json"
+)
+
+
+@lru_cache(maxsize=1)
+def _pipeline_key_nodes() -> frozenset[str] | None:
+    try:
+        data = json.loads(_GAME_KEYS_PIPELINE.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    return frozenset(name for name in data if not name.startswith("$"))
+
 SPECIAL = {
     "ESC": 27, "ESCAPE": 27, "SPACE": 32, "ENTER": 13, "RETURN": 13,
     "BACKSPACE": 8, "TAB": 9, "SHIFT": 16, "CTRL": 17, "CONTROL": 17,
@@ -126,8 +144,10 @@ class GameKeys:
             raise ValueError(f"未登记的游戏动作：{name}。")
         if name not in self.cache:
             value = self.values.get(name, DEFAULTS[name][0])
-            if self.context is not None:
-                params = node_action_params(self.context, node_name(name))
+            target_node = node_name(name)
+            nodes = _pipeline_key_nodes()
+            if self.context is not None and (nodes is None or target_node in nodes):
+                params = node_action_params(self.context, target_node)
                 value = params.get("key", params.get("value", value))
             try:
                 self.cache[name] = parse_key(value)
