@@ -999,6 +999,25 @@ class TestManualStopSummary(unittest.TestCase):
             self.summaries, ["海岸巡逻自动钓鱼已停止：共抛竿 2 次，完成收竿 2 次；渔获统计：沙丁鱼 ×2。"]
         )
 
+    def test_bazaar_stop_at_first_corner_keeps_its_catches(self) -> None:
+        fish = FishShadow(640.0, 260.0, 500, 40.0, (620, 245, 40, 30), 130.0)
+        pose = SimpleNamespace(x=-255.0, y=-210.0, yaw_deg=0.0, keyframe="test", inliers=40)
+        action = bf_mod.BazaarBridgeFishingAction()
+        action._pitch_to_top_down = lambda *_a, **_kw: None
+        action._acquire_initial_pose = lambda *_a, **_kw: pose
+        action._navigate_to_spot = lambda *_a, **_kw: pose
+        action._finish_cast_and_reel = self._finish_cast
+        session = self._run_until_stopped(
+            bf_mod, action, {"avoid_competition": False},
+            BazaarBridgeLocalizer=lambda: SimpleNamespace(ready=True),
+            detect_bazaar_canal_fish=lambda *_a, **_kw: [fish],
+            aim_and_cast_reticle=lambda *_a, **_kw: cv_mod.AimResult("hit_cast", self.frame, (640, 260)),
+        )
+        self.assertEqual(session["casts"], 2)
+        self.assertEqual(
+            self.summaries, ["星空街市绕桥钓鱼已停止：共抛竿 2 次，成功钓获 2 条；渔获统计：沙丁鱼 ×2。"]
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
