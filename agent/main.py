@@ -18,7 +18,7 @@ if maafw_dir.is_dir():
     os.environ["MAAFW_BINARY_PATH"] = str(maafw_dir)
 
 from maa.agent.agent_server import AgentServer
-from maa.toolkit import Toolkit
+from maa.tasker import Tasker
 
 import agent.action.bazaar_bridge_fishing
 import agent.action.claim_tasks
@@ -35,7 +35,7 @@ import agent.recognition.ui_template
 
 
 def main():
-    Toolkit.init_option(str(project_dir))
+    Tasker.set_log_dir(str(project_dir / "debug"))
     if len(sys.argv) < 2:
         print("Usage: python main.py <socket_id>")
         print("socket_id is provided by AgentIdentifier.")
