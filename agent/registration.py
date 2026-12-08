@@ -7,6 +7,7 @@ import time
 import traceback
 from performance import action_profile
 from message_log import message_scope
+from navigation.models import GameWindowClosed, NavigationError
 from task_control import TaskStopped, task_session
 from telemetry import emit_env_profile_once, emit_event, telemetry_scope
 
@@ -83,6 +84,10 @@ def agent_action(name, *, stop_on_failure=False):
                             outcome = "stopped"
                             raise
                         except Exception as error:
+                            if (isinstance(error, NavigationError) and not isinstance(error, GameWindowClosed)
+                                    and session and session.stopped()):
+                                # 停止后按键、截图等操作都会失败，由此抛出的错误按正常停止处理。
+                                raise TaskStopped(str(error)) from error
                             outcome = "exception"
                             if session:
                                 session.evidence.save("action_exception", str(error), details={

@@ -211,6 +211,41 @@ class TestStructuredTelemetry(unittest.TestCase):
         self.assertNotIn("maapetit.bazaar_bridge_fishing", reg_mod._TELEMETRY_SILENT_ACTIONS)
         self.assertNotIn("maapetit.fishing", reg_mod._TELEMETRY_SILENT_ACTIONS)
 
+    def test_navigation_errors_after_stop_count_as_stopped(self) -> None:
+        from types import SimpleNamespace
+
+        from navigation.models import GameWindowClosed, NavigationError
+        import registration as reg_mod
+
+        def outcome_of(error: Exception, *, stopping: bool) -> tuple[str, bool]:
+            token = reg_mod._LOCAL_REGISTRATION.set(True)
+            try:
+                @reg_mod.agent_action("test.stop_outcome")
+                class Probe:
+                    def run(self, _context, _argv):
+                        raise error
+            finally:
+                reg_mod._LOCAL_REGISTRATION.reset(token)
+                reg_mod._ACTION_TYPES.pop("test.stop_outcome", None)
+
+            tasker = SimpleNamespace(stopping=stopping, controller=None)
+            context = SimpleNamespace(tasker=tasker, run_task=lambda *_a: None)
+            with (
+                patch.object(reg_mod, "emit_event") as emit,
+                patch.object(reg_mod, "emit_env_profile_once"),
+                patch.object(reg_mod.traceback, "print_exc") as print_exc,
+                patch("task_control.FailureEvidence.save") as save,
+            ):
+                self.assertFalse(Probe().run(context, SimpleNamespace(node_name="test")))
+            self.assertEqual(print_exc.called, save.called)
+            return (emit.call_args.args[1]["outcome"], print_exc.called)
+
+        self.assertEqual(outcome_of(NavigationError("已停止导航。"), stopping=True), ("stopped", False))
+        # 未停止时的失败、游戏窗口被关闭和程序错误仍按异常处理。
+        self.assertEqual(outcome_of(NavigationError("按键释放失败。"), stopping=False), ("exception", True))
+        self.assertEqual(outcome_of(GameWindowClosed("游戏窗口已经关闭。"), stopping=True), ("exception", True))
+        self.assertEqual(outcome_of(KeyError("bug"), stopping=True), ("exception", True))
+
     def test_daily_quotas_reset_on_app_version_change_preserving_client_id(self) -> None:
         import datetime
         import json
