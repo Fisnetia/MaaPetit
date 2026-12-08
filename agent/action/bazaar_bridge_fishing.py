@@ -1586,6 +1586,21 @@ class BazaarBridgeFishingAction(CustomAction):
             meta={"avoid_competition": avoid_competition},
         )
 
+        def _summary(ending: str) -> str:
+            eat_summary = f"，自动进食 {eats} 次" if eats > 0 else ""
+            cross_summary = f"，过桥切换 {crossings} 次" if crossings > 0 else ""
+            avoid_summary = f"，抢鱼回避 {avoided_spots} 次" if avoided_spots > 0 else ""
+            harvest_summary = (
+                format_harvest_summary(harvest_counts, catches, fish_rarity=stats_tracker.fish_rarity)
+                if record_harvest
+                else ""
+            )
+            harvest_note = f"；渔获统计：{harvest_summary}" if harvest_summary else ""
+            return (
+                f"星空街市绕桥钓鱼{ending}：共抛竿 {casts} 次，成功钓获 {catches} 条"
+                f"{cross_summary}{avoid_summary}{eat_summary}{harvest_note}。"
+            )
+
         try:
             if not ensure_fishing_rod_equipped(runtime, adapter, fishing_vision):
                 return False
@@ -1788,17 +1803,8 @@ class BazaarBridgeFishingAction(CustomAction):
                 misses=int(spot_stats["misses"]),
             )
             adapter.release()
+            if runtime.stopped and casts > 0:
+                runtime.log(_summary("已停止"), after_stop=True)
 
-        eat_summary = f"，自动进食 {eats} 次" if eats > 0 else ""
-        cross_summary = f"，过桥切换 {crossings} 次" if crossings > 0 else ""
-        avoid_summary = f"，抢鱼回避 {avoided_spots} 次" if avoided_spots > 0 else ""
-        harvest_summary = (
-            format_harvest_summary(harvest_counts, catches, fish_rarity=stats_tracker.fish_rarity)
-            if record_harvest
-            else ""
-        )
-        harvest_note = f"；渔获统计：{harvest_summary}" if harvest_summary else ""
-        runtime.log(
-            f"星空街市绕桥钓鱼结束：共抛竿 {casts} 次，成功钓获 {catches} 条{cross_summary}{avoid_summary}{eat_summary}{harvest_note}。"
-        )
+        runtime.log(_summary("结束"))
         return not pose_lost_failure

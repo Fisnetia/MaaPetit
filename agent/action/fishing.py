@@ -227,16 +227,18 @@ class FishingAction(CustomAction):
         max_loop_guards = max_casts * 2 + 8
         loop_steps = 0
 
+        def _summary(ending: str) -> str:
+            eat_note_end = f"，自动进食 {eats} 次" if eats > 0 else ""
+            harvest_summary = format_harvest_summary(harvest_counts, catches, fish_rarity=stats_tracker.fish_rarity)
+            harvest_note = f"；渔获统计：{harvest_summary}" if harvest_summary else ""
+            return f"定点自动钓鱼{ending}：共抛竿 {casts} 次，完成收竿 {catches} 次{eat_note_end}{harvest_note}。"
+
         try:
             while casts < max_casts and loop_steps < max_loop_guards:
                 loop_steps += 1
                 idx = casts + 1
                 if runtime.stopped:
                     stop_reason = "手动停止"
-                    eat_log = f"，自动进食 {eats} 次" if eats > 0 else ""
-                    summary = format_harvest_summary(harvest_counts, catches, fish_rarity=stats_tracker.fish_rarity)
-                    harvest_log = f"；渔获统计：{summary}" if summary else ""
-                    runtime.log(f"自动钓鱼已手动停止（共抛竿 {casts} 次，完成收竿 {catches} 次{eat_log}{harvest_log}）。")
                     return False
 
                 pre_frame = runtime.capture()
@@ -775,9 +777,8 @@ class FishingAction(CustomAction):
                 reel_failures=reel_failures,
             )
             adapter.release()
+            if runtime.stopped and casts > 0:
+                runtime.log(_summary("已停止"), after_stop=True)
 
-        eat_note_end = f"，自动进食 {eats} 次" if eats > 0 else ""
-        harvest_summary = format_harvest_summary(harvest_counts, catches, fish_rarity=stats_tracker.fish_rarity)
-        harvest_note = f"；渔获统计：{harvest_summary}" if harvest_summary else ""
-        runtime.log(f"定点自动钓鱼结束：共抛竿 {casts} 次，完成收竿 {catches} 次{eat_note_end}{harvest_note}。")
+        runtime.log(_summary("结束"))
         return True

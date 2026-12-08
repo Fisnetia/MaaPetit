@@ -144,11 +144,15 @@ class Runtime:
             self._sync_session_background()
             task_time.sleep(seconds)
 
-    def log(self, text: str, *, detail: bool = False, ui_text: str | None = None) -> None:
+    def log(self, text: str, *, detail: bool = False, ui_text: str | None = None, after_stop: bool = False) -> None:
         stopped = self.stopped
-        display = None if detail or stopped else (text if ui_text is None else ui_text)
+        display = None if detail or (stopped and not after_stop) else (text if ui_text is None else ui_text)
         saved = write_message(text, display)
-        if not stopped and (display or not saved):
+        if stopped:
+            # 停止后 run_task 不再执行，改走 agent 标准输出，客户端日志面板同样会显示。
+            if display:
+                print(display, flush=True)
+        elif display or not saved:
             self.context.run_task(
                 "MaaPetit_Daily_Message",
                 {"MaaPetit_Daily_Message": {"focus": {"Node.Action.Starting": display if saved else text}}},

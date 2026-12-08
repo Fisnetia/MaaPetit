@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 from collections import Counter
+import contextlib
+import io
+import json
 from pathlib import Path
+import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import cv2
 import numpy as np
@@ -25,6 +29,7 @@ from coastal_ai import FishDetection
 import coastal_vision as cv_mod
 from coastal_vision import CastReticle, FishShadow, _has_nearby_bullseye_beacon, _split_reticle_move
 from daily.runtime import Runtime
+import fishing_stats as fs_mod
 import fishing_vision as fv_mod
 from fishing_vision import (
     BITE_SEARCH_ROI,
@@ -36,8 +41,10 @@ from fishing_vision import (
 )
 import food_vision as food_mod
 from food_vision import FoodStatus, VK_Z, perform_safe_eat
+from game_view import DisplayProfile
 from navigation.beacon_nav import MAP_CLOSE_PT, VK_M
 from navigation.controller import ForegroundInput, swipe_controller
+from task_control import TaskStopped
 
 
 def _draw_bullseye_beacon(bgr: np.ndarray, cx: int, cy: int, outer_r: int = 16) -> None:
@@ -879,6 +886,118 @@ class TestFishingRecastAfterRetraction(unittest.TestCase):
                 take_in_line.assert_called_once()
                 self.assertEqual(outcome, "miss")
                 self.assertIs(retry_frame, frame if reverted and idle else None)
+
+
+class TestManualStopSummary(unittest.TestCase):
+    """每个用例都是钓到两条沙丁鱼，第三竿等咬钩时手动停止。"""
+
+    def setUp(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ledger_root = patch.object(fs_mod, "ROOT", Path(tmp.name))
+        ledger_root.start()
+        self.addCleanup(ledger_root.stop)
+
+        self.frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+        self.summaries: list[str] = []
+        adapter = SimpleNamespace(
+            bindings={}, capture_requires_foreground=False, check=lambda: None, release=lambda: None,
+        )
+        self.runtime = _make_stub_runtime()
+        self.runtime.display_profile = DisplayProfile.WINDOWED
+        self.runtime.capture = lambda: self.frame
+        self.runtime.sleep = self._sleep
+        self.runtime.log = lambda text, after_stop=False, **_kw: self.summaries.append(text) if after_stop else None
+        self.runtime._foreground_input = lambda: adapter
+
+    def _sleep(self, _seconds: float) -> None:
+        if self.runtime.stopped:
+            raise TaskStopped("任务已停止。")
+
+    def _finish_cast(self, *_args, harvest_counts, **_kwargs):
+        if harvest_counts["沙丁鱼"] == 2:
+            self.runtime.stopped = True
+            self.runtime.sleep(0.06)
+        harvest_counts["沙丁鱼"] += 1
+        return ("caught", None)
+
+    def _run_until_stopped(self, module, action, params: dict, **stubs) -> dict:
+        stubs = {
+            "Runtime": lambda _context: self.runtime,
+            "FishingVision": lambda **_kw: SimpleNamespace(
+                bite_ready=True, tool_tab_ready=True, rod_action_ready=False, is_tool_visible=lambda *_a, **_k: True,
+            ),
+            "CoastalVision": lambda: SimpleNamespace(reticle_ready=True),
+            "DialogueDetector": lambda **_kw: SimpleNamespace(detect=lambda _frame: None),
+            "FoodVision": lambda: SimpleNamespace(ready=False),
+            "CoastalSampleCollector": lambda **_kw: SimpleNamespace(
+                submit=lambda *_a, **_k: None, maybe_capture_lighting_shift=lambda _frame: None,
+            ),
+            "ensure_fishing_rod_equipped": lambda *_a, **_kw: True,
+            **stubs,
+        }
+        argv = SimpleNamespace(node_name="test", custom_action_param=json.dumps(params))
+        with patch.multiple(module, **stubs):
+            self.assertFalse(action.run(object(), argv))
+        ledger = json.loads(fs_mod.stats_path().read_text(encoding="utf-8"))
+        (day,) = ledger["days"].values()
+        (session,) = day["sessions"]
+        self.assertEqual(session["status"], "stopped")
+        self.assertEqual(session["catches"], 2)
+        self.assertEqual(session["fish"], {"沙丁鱼": 2})
+        return session
+
+    def test_log_after_stop_goes_to_agent_stdout(self) -> None:
+        run_task = Mock()
+        runtime = Runtime.__new__(Runtime)
+        runtime.context = SimpleNamespace(tasker=SimpleNamespace(stopping=True), run_task=run_task)
+        out = io.StringIO()
+        with patch("daily.runtime.write_message", return_value=True), contextlib.redirect_stdout(out):
+            runtime.log("普通日志")
+            runtime.log("渔获汇总", after_stop=True)
+        self.assertEqual(out.getvalue(), "渔获汇总\n")
+        run_task.assert_not_called()
+
+    def test_spot_stop_logs_catch_summary(self) -> None:
+        bites = iter([fv_mod.BiteHit(1.0, 0.95, 0.95, (0, 0, 40, 40))] * 2)
+
+        def detect_bite(_frame):
+            hit = next(bites, None)
+            self.runtime.stopped = hit is None
+            return hit
+
+        self._run_until_stopped(
+            f_mod, f_mod.FishingAction(), {"auto_aim": False},
+            FishingVision=lambda **_kw: SimpleNamespace(
+                bite_ready=True, tool_tab_ready=True, rod_action_ready=False, detect_bite=detect_bite,
+                is_tool_visible=lambda *_a, **_k: False, is_fishing_rod_active=lambda _frame: True,
+            ),
+            run_reel_loop=lambda *_a, **_kw: fv_mod.ReelResult("caught", 0, False),
+            recognize_catch_info=lambda *_a, **_kw: fv_mod.CatchOcrResult("沙丁鱼"),
+        )
+        self.assertEqual(
+            self.summaries, ["定点自动钓鱼已停止：共抛竿 3 次，完成收竿 2 次；渔获统计：沙丁鱼 ×2。"]
+        )
+
+    def test_coastal_stop_logs_catch_summary(self) -> None:
+        fish = FishShadow(640.0, 300.0, 500, 40.0, (620, 285, 40, 30), 150.0)
+        no_sea = np.zeros((720, 1280), dtype=np.uint8)
+        action = cf_mod.CoastalFishingAction()
+        action._pitch_to_top_down = lambda *_a, **_kw: None
+        action._verify_fish_multi_angle = lambda *_a, **_kw: (fish, 0)
+        action._finish_cast_and_reel = self._finish_cast
+        self._run_until_stopped(
+            cf_mod, action, {},
+            segment_open_ocean=lambda *_a, **_kw: no_sea,
+            segment_coastal_scene=lambda *_a, **_kw: (no_sea, no_sea),
+            detect_ocean_side=lambda *_a, **_kw: "left",
+            detect_fish_shadows=lambda *_a, **_kw: [fish],
+            relative_camera=lambda *_a, **_kw: True,
+            aim_and_cast_reticle=lambda *_a, **_kw: cv_mod.AimResult("hit_cast", self.frame, (640, 300)),
+        )
+        self.assertEqual(
+            self.summaries, ["海岸巡逻自动钓鱼已停止：共抛竿 2 次，完成收竿 2 次；渔获统计：沙丁鱼 ×2。"]
+        )
 
 
 if __name__ == "__main__":

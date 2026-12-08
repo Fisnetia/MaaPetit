@@ -3140,6 +3140,17 @@ class CoastalFishingAction(CustomAction):
             return (fish for fish in detect_fish_shadows(frame, tracker=adaptive_tracker)
                     if self._is_reachable_fish(fish))
 
+        def _summary(ending: str) -> str:
+            gold_note_end = f"（含金边 {gold_catches} 次）" if gold_catches > 0 else ""
+            eat_note_end = f"，自动进食 {eats} 次" if eats > 0 else ""
+            turn_note_end = f"，折返 {turnarounds} 次" if turnarounds > 0 else ""
+            harvest_summary = format_harvest_summary(harvest_counts, catches, fish_rarity=stats_tracker.fish_rarity)
+            harvest_note = f"；渔获统计：{harvest_summary}" if harvest_summary else ""
+            return (
+                f"海岸巡逻自动钓鱼{ending}：共抛竿 {casts} 次，完成收竿 {catches} 次"
+                f"{gold_note_end}{turn_note_end}{eat_note_end}{harvest_note}。"
+            )
+
         try:
             # Auto-equip fishing rod via Tab tool wheel if holding another tool at startup.
             if not patrol_only and not ensure_fishing_rod_equipped(runtime, adapter, fishing_vision):
@@ -4410,6 +4421,8 @@ class CoastalFishingAction(CustomAction):
                     misses=misses,
                 )
             adapter.release()
+            if runtime.stopped and not patrol_only and casts > 0:
+                runtime.log(_summary("已停止"), after_stop=True)
 
         if patrol_only:
             runtime.log(
@@ -4417,12 +4430,5 @@ class CoastalFishingAction(CustomAction):
             )
             return True
 
-        gold_note_end = f"（含金边 {gold_catches} 次）" if gold_catches > 0 else ""
-        eat_note_end = f"，自动进食 {eats} 次" if eats > 0 else ""
-        turn_note_end = f"，折返 {turnarounds} 次" if turnarounds > 0 else ""
-        harvest_summary = format_harvest_summary(harvest_counts, catches, fish_rarity=stats_tracker.fish_rarity)
-        harvest_note = f"；渔获统计：{harvest_summary}" if harvest_summary else ""
-        runtime.log(
-            f"海岸巡逻自动钓鱼结束：共抛竿 {casts} 次，完成收竿 {catches} 次{gold_note_end}{turn_note_end}{eat_note_end}{harvest_note}。"
-        )
+        runtime.log(_summary("结束"))
         return True
