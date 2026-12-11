@@ -17,6 +17,7 @@ import {
   CheckCircle,
   Settings2,
   History,
+  Unplug,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { maaService } from '@/services/maaService';
@@ -827,6 +828,45 @@ export function ConnectionPanel({
     setInstanceResourceLoaded(id, false);
   };
 
+  // 手动断开：任务没在跑时才显示按钮
+  const handleDisconnect = async () => {
+    try {
+      await disconnectBeforeReconnect(instanceId);
+      setInstanceConnectionStatus(instanceId, 'Disconnected');
+    } catch (err) {
+      handleConnectError(instanceId, err);
+    }
+  };
+
+  // 开了「空闲时断开游戏窗口」时，Win32 只在开始任务时连接：扫描和点选窗口都只记住窗口。
+  const connectOnTaskStartOnly = () =>
+    controllerType === 'Win32' && useAppStore.getState().releaseWindowWhenIdle;
+
+  const rememberWindow = async (win: Win32Window) => {
+    setShowDeviceDropdown(false);
+    setDeviceError(null);
+    // 还连着别的窗口就先断开，免得任务用到旧窗口
+    if (isConnected && selectedWindow?.handle !== win.handle) {
+      try {
+        await disconnectBeforeReconnect(instanceId);
+        setInstanceConnectionStatus(instanceId, 'Disconnected');
+      } catch (err) {
+        handleConnectError(instanceId, err);
+        return;
+      }
+    }
+    if (isActiveInstance(instanceId)) {
+      setSelectedWindow(win);
+    }
+    const prevSaved = useAppStore.getState().instances.find((i) => i.id === instanceId)
+      ?.savedDevice;
+    updateSavedDevice(instanceId, {
+      windowName: win.window_name,
+      ...(prevSaved?.windowName !== win.window_name && { connectedProgramPath: undefined }),
+    });
+    void fetchAndStoreProcessPath(win.handle);
+  };
+
   // 连接设备
   const handleConnect = async () => {
     if (!currentController) return;
@@ -1164,6 +1204,10 @@ export function ConnectionPanel({
 
   // 选择 Win32 窗口并自动连接（如已连接会先断开旧连接，销毁失败时不改写原窗口与进程路径）
   const handleSelectWindow = async (win: Win32Window) => {
+    if (connectOnTaskStartOnly()) {
+      await rememberWindow(win);
+      return;
+    }
     setShowDeviceDropdown(false);
     setIsConnecting(true);
     setInstanceConnectionStatus(instanceId, 'Connecting');
@@ -1945,6 +1989,18 @@ export function ConnectionPanel({
                   <span className="text-[14px] font-semibold text-text-primary">
                     {deviceList.some((d) => !d.isHistorical) ? '选择游戏窗口' : '未找到游戏窗口'}
                   </span>
+                  <div className="flex items-center gap-3">
+                  {isConnected && !isRunning && (
+                    <button
+                      type="button"
+                      onClick={() => void handleDisconnect()}
+                      disabled={isConnecting}
+                      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
+                    >
+                      <Unplug className="w-3.5 h-3.5" />
+                      <span>{t('controller.disconnect')}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleSearch}
@@ -1958,7 +2014,14 @@ export function ConnectionPanel({
                     )}
                     <span>重新扫描</span>
                   </button>
+                  </div>
                 </div>
+
+                {!isConnected && !isConnecting && connectOnTaskStartOnly() && (
+                  <p className="text-[12px] leading-5 text-text-secondary">
+                    {t('controller.idleStandbyHint')}
+                  </p>
+                )}
 
                 {deviceList.some((d) => !d.isHistorical) ? (
                   <div className="space-y-2 max-h-56 overflow-y-auto">

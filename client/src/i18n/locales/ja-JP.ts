@@ -539,6 +539,9 @@ export default {
       'グローバルショートカット {{combo}} の登録に失敗しました：{{error}}',
     minimizeToTray: '閉じる時にトレイに最小化',
     minimizeToTrayHint: '閉じるボタンをクリックすると、終了せずにシステムトレイに隠れます',
+    releaseWindowWhenIdle: 'アイドル時にゲームウィンドウを切断',
+    releaseWindowWhenIdleHint:
+      'タスク実行中だけゲームウィンドウに接続し、{{seconds}} 秒アイドルで自動切断します。ツールホイールや惑星建設などの画面でのフレーム落ちを減らします。',
     autoStart: 'スタートアップ時に起動',
     autoStartHint: 'システム起動時にこのアプリケーションを自動的に起動します',
     autoStartInstance: '起動後に自動実行',
@@ -926,6 +929,11 @@ export default {
     refresh: 'デバイスを更新',
     connect: '接続',
     disconnect: '切断',
+    idleReleased:
+      'タスクが {{seconds}} 秒動いていないので、ゲームウィンドウとの接続を切りました（フレームレート低下を防ぐため）。タスク開始時に自動で再接続します。',
+    idleStandby: '待機中',
+    idleStandbyHint:
+      'タスクの実行中だけゲームウィンドウに接続し、タスク開始時に自動で接続します。設定でオフにできます。',
     selectDevice: 'デバイスを選択してください',
     selectWindow: 'ウィンドウを選択してください',
     noDevices: 'デバイスが見つかりません',

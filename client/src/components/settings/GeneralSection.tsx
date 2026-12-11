@@ -5,6 +5,7 @@ import clsx from 'clsx';
 
 import { useAppStore } from '@/stores/appStore';
 import { useShallow } from 'zustand/react/shallow';
+import { IDLE_RELEASE_MS } from '@/utils/idleRelease';
 import { isTelemetryBlockedByBuild } from '@/services/telemetryService';
 import { defaultAddTaskPanelHeight, defaultWindowSize } from '@/types/config';
 import { isTauri, isWindowsOS } from '@/utils/paths';
@@ -22,6 +23,8 @@ export function GeneralSection() {
     setConfirmBeforeDelete,
     minimizeToTray,
     setMinimizeToTray,
+    releaseWindowWhenIdle,
+    setReleaseWindowWhenIdle,
     hdrCaptureMode,
     hdrBrightness,
     setHdrCaptureMode,
@@ -56,6 +59,8 @@ export function GeneralSection() {
       setConfirmBeforeDelete: state.setConfirmBeforeDelete,
       minimizeToTray: state.minimizeToTray,
       setMinimizeToTray: state.setMinimizeToTray,
+      releaseWindowWhenIdle: state.releaseWindowWhenIdle,
+      setReleaseWindowWhenIdle: state.setReleaseWindowWhenIdle,
       hdrCaptureMode: state.hdrCaptureMode,
       hdrBrightness: state.hdrBrightness,
       setHdrCaptureMode: state.setHdrCaptureMode,
@@ -258,6 +263,26 @@ export function GeneralSection() {
               </div>
               <div className="mp-set-row-right">
                 <SwitchButton value={minimizeToTray} onChange={(v) => setMinimizeToTray(v)} />
+              </div>
+            </div>
+
+            <div className="mp-set-row">
+              <div className="mp-set-row-left">
+                <div className="mp-set-row-label">
+                  <span>{t('settings.releaseWindowWhenIdle')}</span>
+                  <HelpTip
+                    alwaysVisible
+                    content={t('settings.releaseWindowWhenIdleHint', {
+                      seconds: IDLE_RELEASE_MS / 1000,
+                    })}
+                  />
+                </div>
+              </div>
+              <div className="mp-set-row-right">
+                <SwitchButton
+                  value={releaseWindowWhenIdle}
+                  onChange={(v) => setReleaseWindowWhenIdle(v)}
+                />
               </div>
             </div>
           </div>

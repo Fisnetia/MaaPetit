@@ -13,6 +13,7 @@ import {
   handleUpdateIndicatorAction,
   updateIndicatorState,
 } from '@/components/TopBarUpdateIndicator';
+import { isWin32Instance } from '@/utils/idleRelease';
 import { isTauri } from '@/utils/paths';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { useShell } from './ShellContext';
@@ -36,6 +37,9 @@ export function StatusBar() {
     instances,
     instanceConnectionStatus,
     explorationSettings,
+    releaseWindowWhenIdle,
+    projectInterface,
+    selectedController,
     hotkeys,
     updateInfo,
     downloadStatus,
@@ -49,6 +53,9 @@ export function StatusBar() {
       instances: state.instances,
       instanceConnectionStatus: state.instanceConnectionStatus,
       explorationSettings: state.explorationSettings,
+      releaseWindowWhenIdle: state.releaseWindowWhenIdle,
+      projectInterface: state.projectInterface,
+      selectedController: state.selectedController,
       hotkeys: state.hotkeys,
       updateInfo: state.updateInfo,
       downloadStatus: state.downloadStatus,
@@ -59,7 +66,7 @@ export function StatusBar() {
     })),
   );
 
-  const { enabled: assistEnabled } = useExplorationStore();
+  const { enabled: assistEnabled, status: assistStatus } = useExplorationStore();
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -71,8 +78,15 @@ export function StatusBar() {
     [instances, activeInstanceId],
   );
   const connectionStatus = activeInstanceId ? instanceConnectionStatus[activeInstanceId] : undefined;
-  const isConnected = connectionStatus === 'Connected';
+  // 常驻辅助用自己的连接；它在跑时游戏窗口其实是连着的。
+  const isConnected = connectionStatus === 'Connected' || assistStatus === 'running';
   const isConnecting = connectionStatus === 'Connecting';
+  // 开着「空闲时断开游戏窗口」时没连接是正常的，开始任务时会自动连。
+  const isIdleStandby =
+    !isConnected &&
+    !isConnecting &&
+    releaseWindowWhenIdle &&
+    isWin32Instance(projectInterface, activeInstanceId ? selectedController[activeInstanceId] : undefined);
 
   const deviceLabel = useMemo(() => {
     const saved = activeInstance?.savedDevice;
@@ -199,13 +213,22 @@ export function StatusBar() {
               ? clsx('mp-conn-pill-ok', connectPopoverOpen && 'open')
               : isConnecting
                 ? 'mp-conn-pill-connecting'
-                : 'mp-conn-pill-warn',
+                : isIdleStandby
+                  ? 'mp-conn-pill-idle'
+                  : 'mp-conn-pill-warn',
           )}
+          title={isIdleStandby ? t('controller.idleStandbyHint') : undefined}
         >
           <span
             className={clsx(
               'w-[7px] h-[7px] rounded-full shrink-0',
-              isConnected ? 'bg-success' : isConnecting ? 'bg-accent animate-pulse' : 'bg-warning',
+              isConnected
+                ? 'bg-success'
+                : isConnecting
+                  ? 'bg-accent animate-pulse'
+                  : isIdleStandby
+                    ? 'bg-text-muted'
+                    : 'bg-warning',
             )}
           />
           <span className="truncate">
@@ -215,7 +238,11 @@ export function StatusBar() {
                 : t('controller.connected')
               : isConnecting
                 ? t('controller.connecting')
-                : t('controller.disconnected')}
+                : isIdleStandby
+                  ? deviceLabel
+                    ? `${t('controller.idleStandby')} · ${deviceLabel}`
+                    : t('controller.idleStandby')
+                  : t('controller.disconnected')}
           </span>
           {connectPopoverOpen ? (
             <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />

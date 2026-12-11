@@ -521,6 +521,10 @@ export interface AppState {
   minimizeToTray: boolean;
   setMinimizeToTray: (enabled: boolean) => void;
 
+  // 没有任务时断开游戏窗口（一直捕获画面会让游戏在显示鼠标的界面掉帧），开始任务时再连接
+  releaseWindowWhenIdle: boolean;
+  setReleaseWindowWhenIdle: (enabled: boolean) => void;
+
   // Windows HDR 画面兼容设置（自动 / 强制 FP16 / 关闭 + 50-150% 亮度补偿）
   hdrCaptureMode: 'auto' | 'force' | 'off';
   hdrBrightness: number;

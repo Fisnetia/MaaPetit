@@ -537,6 +537,9 @@ export default {
     hotkeysGlobalRegisterFailed: 'Failed to register global hotkey {{combo}}: {{error}}',
     minimizeToTray: 'Minimize to tray on close',
     minimizeToTrayHint: 'Hide to system tray instead of exiting when clicking close button',
+    releaseWindowWhenIdle: 'Release game window when idle',
+    releaseWindowWhenIdleHint:
+      'Connect to the game window only while tasks run and disconnect after {{seconds}} seconds idle, reducing frame drops on screens like the tool wheel or planet building.',
     autoStart: 'Launch at startup',
     autoStartHint: 'Automatically start this application when the system boots',
     autoStartInstance: 'Auto-execute on startup',
@@ -924,6 +927,11 @@ export default {
     refresh: 'Refresh Devices',
     connect: 'Connect',
     disconnect: 'Disconnect',
+    idleReleased:
+      'No task has run for {{seconds}} seconds, so the game window was disconnected to keep the game smooth. Starting a task reconnects automatically.',
+    idleStandby: 'Idle',
+    idleStandbyHint:
+      'MaaPetit connects to the game window only while a task runs, and connects on its own when you start one. You can turn this off in Settings.',
     selectDevice: 'Select a device',
     selectWindow: 'Select a window',
     noDevices: 'No devices found',
