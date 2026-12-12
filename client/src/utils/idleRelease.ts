@@ -1,7 +1,7 @@
 import type { ProjectInterface } from '@/types/interface';
 
-/** 没有任务运行多久后断开游戏窗口。 */
-export const IDLE_RELEASE_MS = 30_000;
+/** 没有任务运行多久后断开游戏窗口；留一点缓冲，避免任务状态切换时误判。 */
+export const IDLE_RELEASE_MS = 2_000;
 
 export interface IdleProbe {
   /** 「空闲时断开游戏窗口」设置 */

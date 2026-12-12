@@ -539,7 +539,7 @@ export default {
     minimizeToTrayHint: '닫기 버튼을 클릭하면 종료하지 않고 시스템 트레이에 숨깁니다',
     releaseWindowWhenIdle: '유휴 시 게임 창 연결 해제',
     releaseWindowWhenIdleHint:
-      '작업 실행 중에만 게임 창에 연결하고 {{seconds}}초 유휴 시 자동으로 끊어, 도구 휠·행성 건설 등 화면의 프레임 저하를 줄입니다.',
+      '작업 실행 중에만 게임 창에 연결하고 작업이 끝나면 자동으로 끊어, 도구 휠·행성 건설 등 화면의 프레임 저하를 줄입니다.',
     autoStart: '시작 시 자동 실행',
     autoStartHint: '시스템 부팅 시 이 애플리케이션을 자동으로 시작합니다',
     autoStartInstance: '시작 후 자동 실행',
@@ -924,7 +924,7 @@ export default {
     connect: '연결',
     disconnect: '연결 해제',
     idleReleased:
-      '{{seconds}}초 동안 실행 중인 작업이 없어 게임 창 연결을 끊었습니다(게임 프레임 저하 방지). 작업을 시작하면 자동으로 다시 연결합니다.',
+      '게임 창 연결을 끊었습니다. 작업을 시작하면 자동으로 다시 연결합니다.',
     idleStandby: '대기',
     idleStandbyHint:
       '작업을 실행할 때만 게임 창에 연결하며, 작업을 시작하면 자동으로 연결합니다. 설정에서 끌 수 있습니다.',

@@ -845,7 +845,7 @@ export function ConnectionPanel({
   const rememberWindow = async (win: Win32Window) => {
     setShowDeviceDropdown(false);
     setDeviceError(null);
-    // 还连着别的窗口就先断开，免得任务用到旧窗口
+    // 已连接其他窗口时先断开，避免任务使用旧窗口
     if (isConnected && selectedWindow?.handle !== win.handle) {
       try {
         await disconnectBeforeReconnect(instanceId);
