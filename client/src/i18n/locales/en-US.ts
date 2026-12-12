@@ -932,6 +932,7 @@ export default {
     idleStandby: 'Idle',
     idleStandbyHint:
       'Not connected while idle. Starting a task connects to the game window automatically. You can turn this off in Settings.',
+    disconnectBusy: 'A task is running or starting, so the window cannot be disconnected yet.',
     selectDevice: 'Select a device',
     selectWindow: 'Select a window',
     noDevices: 'No devices found',

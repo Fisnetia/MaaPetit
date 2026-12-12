@@ -1783,9 +1783,13 @@ export const useAppStore = create<AppState>()(
     instanceCurrentTaskId: {},
     instanceTaskStatus: {},
 
-    setInstanceConnectionStatus: (instanceId, status) => {
+    setInstanceConnectionStatus: (instanceId, status, options) => {
       const previousStatus = get().instanceConnectionStatus[instanceId];
-      if (previousStatus === 'Connected' && status === 'Disconnected') {
+      if (
+        previousStatus === 'Connected' &&
+        status === 'Disconnected' &&
+        !options?.keepRuntimeState
+      ) {
         get().clearControllerRuntimeState(instanceId);
       }
 
@@ -2061,6 +2065,13 @@ export const useAppStore = create<AppState>()(
             } else if (trs.overallStatus === 'Failed') {
               taskStatus[instanceId] = 'Failed';
             }
+          }
+        }
+
+        // 前端正在连接、后端还没连上（或实例还没创建）时保留「正在连接」，由连接流程收尾
+        for (const [instanceId, status] of Object.entries(currentState.instanceConnectionStatus)) {
+          if (status === 'Connecting' && connectionStatus[instanceId] !== 'Connected') {
+            connectionStatus[instanceId] = 'Connecting';
           }
         }
 

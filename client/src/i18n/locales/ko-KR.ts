@@ -928,6 +928,7 @@ export default {
     idleStandby: '대기',
     idleStandbyHint:
       '작업을 실행할 때만 게임 창에 연결하며, 작업을 시작하면 자동으로 연결합니다. 설정에서 끌 수 있습니다.',
+    disconnectBusy: '작업이 실행 중이거나 시작하는 중이라 아직 연결을 해제할 수 없습니다.',
     selectDevice: '기기를 선택하세요',
     selectWindow: '윈도우를 선택하세요',
     noDevices: '기기를 찾을 수 없습니다',

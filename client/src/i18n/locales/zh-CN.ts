@@ -917,6 +917,7 @@ export default {
     idleReleased: '已断开游戏窗口，开始任务时会自动重新连接。',
     idleStandby: '空闲',
     idleStandbyHint: '空闲时不连接游戏窗口，开始任务时会自动连接。可在「设置 → 通用」关闭。',
+    disconnectBusy: '任务正在运行或开始，暂时无法断开。',
     selectDevice: '请选择设备',
     selectWindow: '请选择窗口',
     noDevices: '未找到设备',

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { maaService } from '@/services/maaService';
+import { queueWindowWork } from '@/services/explorationService';
 import { useAppStore } from '@/stores/appStore';
 import { isControllerAllowed } from '@/stores/helpers';
 import { useShallow } from 'zustand/react/shallow';
@@ -118,6 +119,7 @@ export function ConnectionPanel({
     registerResIdName,
     registerResBatch,
     addLog,
+    releaseWindowWhenIdle,
   } = useAppStore(
     useShallow((state) => ({
       projectInterface: state.projectInterface,
@@ -149,6 +151,7 @@ export function ConnectionPanel({
       registerResIdName: state.registerResIdName,
       registerResBatch: state.registerResBatch,
       addLog: state.addLog,
+      releaseWindowWhenIdle: state.releaseWindowWhenIdle,
     })),
   );
 
@@ -164,6 +167,7 @@ export function ConnectionPanel({
   // 设备相关状态
   const [isSearching, setIsSearching] = useState(false);
   const [isConnecting, setIsConnecting] = useState(false);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
   const [deviceError, setDeviceError] = useState<string | null>(null);
   const [selectedAdbDevice, setSelectedAdbDevice] = useState<AdbDevice | null>(null);
@@ -828,19 +832,36 @@ export function ConnectionPanel({
     setInstanceResourceLoaded(id, false);
   };
 
+  // 只断开游戏窗口，日志、任务结果和已加载的资源都保留。
+  // 和空闲断开、开始任务排同一个队列；有任务在运行或正在开始时后端会拒绝。返回是否已断开。
+  const releaseWindow = async (): Promise<boolean> => {
+    const outcome = await queueWindowWork(() => maaService.releaseController(instanceId));
+    if (outcome === 'busy') {
+      if (isActiveInstance(instanceId)) setDeviceError(t('controller.disconnectBusy'));
+      return false;
+    }
+    setInstanceConnectionStatus(instanceId, 'Disconnected', { keepRuntimeState: true });
+    if (isActiveInstance(instanceId)) setIsConnected(false);
+    return true;
+  };
+
   // 手动断开：任务没在跑时才显示按钮
   const handleDisconnect = async () => {
+    setIsDisconnecting(true);
+    setDeviceError(null);
     try {
-      await disconnectBeforeReconnect(instanceId);
-      setInstanceConnectionStatus(instanceId, 'Disconnected');
+      await releaseWindow();
     } catch (err) {
-      handleConnectError(instanceId, err);
+      if (isActiveInstance(instanceId)) {
+        setDeviceError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      setIsDisconnecting(false);
     }
   };
 
   // 开了「空闲时断开游戏窗口」时，Win32 只在开始任务时连接：扫描和点选窗口都只记住窗口。
-  const connectOnTaskStartOnly = () =>
-    controllerType === 'Win32' && useAppStore.getState().releaseWindowWhenIdle;
+  const connectOnTaskStartOnly = controllerType === 'Win32' && releaseWindowWhenIdle;
 
   const rememberWindow = async (win: Win32Window) => {
     setShowDeviceDropdown(false);
@@ -848,10 +869,11 @@ export function ConnectionPanel({
     // 已连接其他窗口时先断开，避免任务使用旧窗口
     if (isConnected && selectedWindow?.handle !== win.handle) {
       try {
-        await disconnectBeforeReconnect(instanceId);
-        setInstanceConnectionStatus(instanceId, 'Disconnected');
+        if (!(await releaseWindow())) return;
       } catch (err) {
-        handleConnectError(instanceId, err);
+        if (isActiveInstance(instanceId)) {
+          setDeviceError(err instanceof Error ? err.message : String(err));
+        }
         return;
       }
     }
@@ -1204,7 +1226,7 @@ export function ConnectionPanel({
 
   // 选择 Win32 窗口并自动连接（如已连接会先断开旧连接，销毁失败时不改写原窗口与进程路径）
   const handleSelectWindow = async (win: Win32Window) => {
-    if (connectOnTaskStartOnly()) {
+    if (connectOnTaskStartOnly) {
       await rememberWindow(win);
       return;
     }
@@ -1994,7 +2016,7 @@ export function ConnectionPanel({
                     <button
                       type="button"
                       onClick={() => void handleDisconnect()}
-                      disabled={isConnecting}
+                      disabled={isConnecting || isDisconnecting}
                       className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
                     >
                       <Unplug className="w-3.5 h-3.5" />
@@ -2017,7 +2039,7 @@ export function ConnectionPanel({
                   </div>
                 </div>
 
-                {!isConnected && !isConnecting && connectOnTaskStartOnly() && (
+                {!isConnected && !isConnecting && connectOnTaskStartOnly && (
                   <p className="text-[12px] leading-5 text-text-secondary">
                     {t('controller.idleStandbyHint')}
                   </p>

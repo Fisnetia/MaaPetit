@@ -5,7 +5,6 @@ import clsx from 'clsx';
 
 import { useAppStore } from '@/stores/appStore';
 import { useShallow } from 'zustand/react/shallow';
-import { IDLE_RELEASE_MS } from '@/utils/idleRelease';
 import { isTelemetryBlockedByBuild } from '@/services/telemetryService';
 import { defaultAddTaskPanelHeight, defaultWindowSize } from '@/types/config';
 import { isTauri, isWindowsOS } from '@/utils/paths';
@@ -266,25 +265,23 @@ export function GeneralSection() {
               </div>
             </div>
 
-            <div className="mp-set-row">
-              <div className="mp-set-row-left">
-                <div className="mp-set-row-label">
-                  <span>{t('settings.releaseWindowWhenIdle')}</span>
-                  <HelpTip
-                    alwaysVisible
-                    content={t('settings.releaseWindowWhenIdleHint', {
-                      seconds: IDLE_RELEASE_MS / 1000,
-                    })}
+            {/* 截图捕获导致掉帧的问题只在 Windows 上出现 */}
+            {isWindowsOS(backendOS) && (
+              <div className="mp-set-row">
+                <div className="mp-set-row-left">
+                  <div className="mp-set-row-label">
+                    <span>{t('settings.releaseWindowWhenIdle')}</span>
+                    <HelpTip alwaysVisible content={t('settings.releaseWindowWhenIdleHint')} />
+                  </div>
+                </div>
+                <div className="mp-set-row-right">
+                  <SwitchButton
+                    value={releaseWindowWhenIdle}
+                    onChange={(v) => setReleaseWindowWhenIdle(v)}
                   />
                 </div>
               </div>
-              <div className="mp-set-row-right">
-                <SwitchButton
-                  value={releaseWindowWhenIdle}
-                  onChange={(v) => setReleaseWindowWhenIdle(v)}
-                />
-              </div>
-            </div>
+            )}
           </div>
         </DesktopOnlyWrapper>
 

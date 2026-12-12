@@ -78,15 +78,21 @@ export function StatusBar() {
     [instances, activeInstanceId],
   );
   const connectionStatus = activeInstanceId ? instanceConnectionStatus[activeInstanceId] : undefined;
-  // 常驻辅助用自己的连接；它在跑时游戏窗口其实是连着的。
-  const isConnected = connectionStatus === 'Connected' || assistStatus === 'running';
-  const isConnecting = connectionStatus === 'Connecting';
-  // 开着「空闲时断开游戏窗口」时没连接是正常的，开始任务时会自动连。
-  const isIdleStandby =
-    !isConnected &&
-    !isConnecting &&
-    releaseWindowWhenIdle &&
-    isWin32Instance(projectInterface, activeInstanceId ? selectedController[activeInstanceId] : undefined);
+  // 优先级：已连接 > 连接中 > 空闲 > 未连接。
+  // 常驻辅助用自己的连接，它在运行时游戏窗口其实是连着的，启动时也算连接中；
+  // 开着「空闲时断开游戏窗口」时没连接是正常的，开始任务时会自动连接，显示为空闲。
+  const connectionState: 'connected' | 'connecting' | 'idle' | 'disconnected' =
+    connectionStatus === 'Connected' || assistStatus === 'running'
+      ? 'connected'
+      : connectionStatus === 'Connecting' || assistStatus === 'starting'
+        ? 'connecting'
+        : releaseWindowWhenIdle &&
+            isWin32Instance(
+              projectInterface,
+              activeInstanceId ? selectedController[activeInstanceId] : undefined,
+            )
+          ? 'idle'
+          : 'disconnected';
 
   const deviceLabel = useMemo(() => {
     const saved = activeInstance?.savedDevice;
@@ -130,6 +136,31 @@ export function StatusBar() {
         })
       : '';
 
+  const withDevice = (label: string) => (deviceLabel ? `${label} · ${deviceLabel}` : label);
+  const connectionPill = {
+    connected: {
+      className: clsx('mp-conn-pill-ok', connectPopoverOpen && 'open'),
+      dotClassName: 'bg-success',
+      label: withDevice(t('controller.connected')),
+    },
+    connecting: {
+      className: 'mp-conn-pill-connecting',
+      dotClassName: 'bg-accent animate-pulse',
+      label: t('controller.connecting'),
+    },
+    idle: {
+      className: 'mp-conn-pill-idle',
+      dotClassName: 'bg-text-muted',
+      label: withDevice(t('controller.idleStandby')),
+    },
+    disconnected: {
+      className: 'mp-conn-pill-warn',
+      dotClassName: 'bg-warning',
+      label: t('controller.disconnected'),
+    },
+  }[connectionState];
+  const connectionTitle = connectionState === 'idle' ? t('controller.idleStandbyHint') : undefined;
+
   const handleUpdateClick = () => {
     if (updateState === 'hidden') return;
     handleUpdateIndicatorAction(
@@ -154,28 +185,14 @@ export function StatusBar() {
           aria-expanded={connectPopoverOpen}
           className={clsx(
             'mp-conn-pill min-w-0 max-w-[calc(100%-48px)] !h-7',
-            isConnected
-              ? clsx('mp-conn-pill-ok', connectPopoverOpen && 'open')
-              : isConnecting
-                ? 'mp-conn-pill-connecting'
-                : 'mp-conn-pill-warn',
+            connectionPill.className,
           )}
+          title={connectionTitle}
         >
           <span
-            className={clsx(
-              'w-[7px] h-[7px] rounded-full shrink-0',
-              isConnected ? 'bg-success' : isConnecting ? 'bg-accent animate-pulse' : 'bg-warning',
-            )}
+            className={clsx('w-[7px] h-[7px] rounded-full shrink-0', connectionPill.dotClassName)}
           />
-          <span className="truncate">
-            {isConnected
-              ? deviceLabel
-                ? `${t('controller.connected')} · ${deviceLabel}`
-                : t('controller.connected')
-              : isConnecting
-                ? t('controller.connecting')
-                : t('controller.disconnected')}
-          </span>
+          <span className="truncate">{connectionPill.label}</span>
           {connectPopoverOpen ? (
             <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
           ) : (
@@ -207,43 +224,13 @@ export function StatusBar() {
           data-connect-trigger="true"
           onClick={(e) => toggleConnectPopover(e.currentTarget)}
           aria-expanded={connectPopoverOpen}
-          className={clsx(
-            'mp-conn-pill min-w-0',
-            isConnected
-              ? clsx('mp-conn-pill-ok', connectPopoverOpen && 'open')
-              : isConnecting
-                ? 'mp-conn-pill-connecting'
-                : isIdleStandby
-                  ? 'mp-conn-pill-idle'
-                  : 'mp-conn-pill-warn',
-          )}
-          title={isIdleStandby ? t('controller.idleStandbyHint') : undefined}
+          className={clsx('mp-conn-pill min-w-0', connectionPill.className)}
+          title={connectionTitle}
         >
           <span
-            className={clsx(
-              'w-[7px] h-[7px] rounded-full shrink-0',
-              isConnected
-                ? 'bg-success'
-                : isConnecting
-                  ? 'bg-accent animate-pulse'
-                  : isIdleStandby
-                    ? 'bg-text-muted'
-                    : 'bg-warning',
-            )}
+            className={clsx('w-[7px] h-[7px] rounded-full shrink-0', connectionPill.dotClassName)}
           />
-          <span className="truncate">
-            {isConnected
-              ? deviceLabel
-                ? `${t('controller.connected')} · ${deviceLabel}`
-                : t('controller.connected')
-              : isConnecting
-                ? t('controller.connecting')
-                : isIdleStandby
-                  ? deviceLabel
-                    ? `${t('controller.idleStandby')} · ${deviceLabel}`
-                    : t('controller.idleStandby')
-                  : t('controller.disconnected')}
-          </span>
+          <span className="truncate">{connectionPill.label}</span>
           {connectPopoverOpen ? (
             <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-75" aria-hidden="true" />
           ) : (

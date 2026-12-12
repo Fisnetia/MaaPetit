@@ -934,6 +934,7 @@ export default {
     idleStandby: '待機中',
     idleStandbyHint:
       'タスクの実行中だけゲームウィンドウに接続し、タスク開始時に自動で接続します。設定でオフにできます。',
+    disconnectBusy: 'タスクの実行中または開始中のため、まだ切断できません。',
     selectDevice: 'デバイスを選択してください',
     selectWindow: 'ウィンドウを選択してください',
     noDevices: 'デバイスが見つかりません',

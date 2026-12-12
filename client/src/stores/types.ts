@@ -360,7 +360,15 @@ export interface AppState {
   instanceCurrentTaskId: Record<string, number | null>;
   instanceTaskStatus: Record<string, TaskStatus | null>;
 
-  setInstanceConnectionStatus: (instanceId: string, status: ConnectionStatus) => void;
+  /**
+   * 设置连接状态。从「已连接」变为「未连接」时默认清空该实例的日志和任务结果；
+   * 只断开游戏窗口（实例和资源都还在）时传 keepRuntimeState 保留它们。
+   */
+  setInstanceConnectionStatus: (
+    instanceId: string,
+    status: ConnectionStatus,
+    options?: { keepRuntimeState?: boolean },
+  ) => void;
   setInstanceResourceLoaded: (instanceId: string, loaded: boolean) => void;
   setInstanceCurrentTaskId: (instanceId: string, taskId: number | null) => void;
   setInstanceTaskStatus: (instanceId: string, status: TaskStatus | null) => void;

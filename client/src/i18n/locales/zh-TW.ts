@@ -918,6 +918,7 @@ export default {
     idleReleased: '已中斷遊戲視窗，開始任務時會自動重新連接。',
     idleStandby: '閒置',
     idleStandbyHint: '閒置時不連接遊戲視窗，開始任務時會自動連接。可在設定中關閉。',
+    disconnectBusy: '任務正在執行或開始，暫時無法中斷連接。',
     selectDevice: '請選擇裝置',
     selectWindow: '請選擇視窗',
     noDevices: '未找到裝置',
